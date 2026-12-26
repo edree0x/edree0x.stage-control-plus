@@ -227,8 +227,11 @@ PanelWindow {
     windowsByAddress = byAddress
 
     var expose = service.mode === "expose"
+    // While searching in Mission Control, search across all workspaces so a
+    // window on another desktop can be found and activated by Enter.
+    var searchScope = (!expose && service.searchQuery) ? "all" : service.runtimeScope
     var windows = expose ? Model.appWindows(snap, service.exposeClass)
-      : Model.windowsForStage(snap, monitor, service.runtimeScope, settings.windowSource)
+      : Model.windowsForStage(snap, monitor, searchScope, settings.windowSource)
     var minimized = expose && settings.showMinimized !== false ? Model.minimizedWindows(snap, service.exposeClass) : []
     if (dimOnly) {
       // Another display holds the grid: this one is only backdrop and dim.
@@ -241,7 +244,8 @@ PanelWindow {
     }
 
     var side = Math.round(Math.max(40, width * 0.045))
-    var top = expose ? 96 : barSpace + 26
+    var searchSpace = dimOnly ? 0 : 50
+    var top = expose ? 124 : barSpace + 10 + searchSpace
     var bottom = minimized.length ? Math.round(height * 0.2) + 40 : 64
     var area = { x: side, y: top, w: Math.max(100, width - side * 2), h: Math.max(100, height - top - bottom) }
 
@@ -686,6 +690,29 @@ PanelWindow {
       }
     }
 
+    // Mouse wheel switches desktops while the stage is open.
+    WheelHandler {
+      id: workspaceWheel
+      enabled: !!win.service && win.service.interactive && win.mission && !win.dimOnly && !win.dragging && spacesBar.renamingDesktop === 0
+      acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+      onWheel: function(event) {
+        var dy = event.angleDelta.y !== 0 ? event.angleDelta.y : -event.pixelDelta.y
+        var dx = event.angleDelta.x
+        var delta = Math.abs(dy) >= Math.abs(dx) ? dy : -dx
+        if (Math.abs(delta) < 40) return
+        if (workspaceWheelCooldown.running) return
+        workspaceWheelCooldown.restart()
+        win.service.stepDesktop(delta < 0 ? 1 : -1)
+        event.accepted = true
+      }
+    }
+
+    Timer {
+      id: workspaceWheelCooldown
+      interval: 220
+      repeat: false
+    }
+
     // App names under each group of windows ("Group windows by application").
     Repeater {
       model: win.grouped ? win.groups : []
@@ -782,13 +809,12 @@ PanelWindow {
     // and by App Exposé); Enter opens the first match, Esc clears the text.
     Glass {
       id: searchPill
-      anchors.left: parent.left
-      anchors.bottom: parent.bottom
-      anchors.leftMargin: 26
-      anchors.bottomMargin: 22
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.top: parent.top
+      anchors.topMargin: (win.mission && !win.dimOnly ? spacesBar.y + spacesBar.height : 20) + 10
       z: 1120
       height: 38
-      width: Math.max(150, searchText.implicitWidth + 30)
+      width: Math.max(220, Math.min(520, searchText.implicitWidth + 36))
       radius: 19
       style: (win.animating || !win.effectsReady) ? "solid" : win.glassStyle
       backdrop: (win.animating || !win.effectsReady) ? null : win.glassBackdrop
@@ -799,11 +825,14 @@ PanelWindow {
       Text {
         id: searchText
         anchors.centerIn: parent
+        width: Math.min(implicitWidth, parent.width - 28)
         text: service.searchQuery
           ? service.searchQuery + "  ·  " + win.tileIds.length
-          : "Type to search"
+          : "Type to search all windows"
         textFormat: Text.PlainText
-        color: service.searchQuery ? "white" : Qt.rgba(1, 1, 1, 0.55)
+        elide: Text.ElideRight
+        horizontalAlignment: Text.AlignHCenter
+        color: service.searchQuery ? "white" : Qt.rgba(1, 1, 1, 0.6)
         font.family: win.uiFont
         font.pixelSize: 13
         font.weight: Font.Medium

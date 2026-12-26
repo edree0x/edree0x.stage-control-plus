@@ -649,7 +649,7 @@ Item {
           }
           ButtonGroup {
             options: [
-              { value: "cycle", label: "1st: all windows, 2nd: current workspace, 3rd: close" },
+              { value: "cycle", label: "1st: current workspace, 2nd: all windows, 3rd: close" },
               { value: "toggle", label: "Toggle open/close" }
             ]
             value: root.settings.stageKeyAction || "cycle"

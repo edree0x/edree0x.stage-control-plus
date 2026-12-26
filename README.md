@@ -131,7 +131,7 @@ settings: the icon then takes no space.
 | To | Do |
 |---|---|
 | Open the stage | Swipe up with four fingers, press **Super+D** (default cycle shortcut), or use a hot corner you've set up |
-| Cycle the stage shortcut | 1st press: all windows, 2nd: current workspace, 3rd: close (configurable) |
+| Cycle the stage shortcut | 1st press: current workspace, 2nd: all windows, 3rd: close (configurable) |
 | See the app's windows (App Exposé) | Swipe down with four fingers, or press **Super+Alt+A** |
 | Search the grid | Type letters (e.g. `fire`); the arrows pick through the matches, Return opens the first, Backspace edits, Ctrl+U clears |
 | Quick Look a window | Hover or pick it and press **Space**; Shift+Space (or Shift+arrow while it's up) is slow motion; Space or Esc puts it back |
@@ -192,7 +192,7 @@ out of the bar, so your settings go with it.
 | `desktopSwipeFingers` | `0` | `0` (off), `3`, `4`, `5`: swipe sideways between desktops |
 | `shortcuts` | `true` | keyboard shortcuts on or off |
 | `stageKey` | `SUPER + D` | any modifiers and a key, or empty |
-| `stageKeyAction` | `cycle` | `cycle` (all -> current workspace -> close) or `toggle` |
+| `stageKeyAction` | `cycle` | `cycle` (current workspace -> all windows -> close) or `toggle` |
 | `appWindowsKey` | `SUPER + ALT + A` | any modifiers and a key, or empty |
 | `macShortcuts` | `false` | Ctrl+↑, Ctrl+↓, Ctrl+←/→ and F3 on Mac keyboards |
 | `workspaceScope` | `all` | `all` (every desktop), `current` (this one); Tab toggles while open |

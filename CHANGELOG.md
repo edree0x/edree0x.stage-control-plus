@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Default stage shortcut changed to `SUPER + D`.
-- Stage shortcut now supports a cycle behavior: first press opens stage (all windows), second press narrows to current workspace, third press closes. Behavior is configurable via `stageKeyAction` (`cycle` or `toggle`).
+- Stage shortcut now supports a cycle behavior: first press opens stage (current workspace), second press shows all windows, third press closes. Behavior is configurable via `stageKeyAction` (`cycle` or `toggle`).
 - Default top-left hot corner now opens the stage (`cornerTopLeft: stage`).
 - Bar icon click behavior: left click opens settings (also middle-click opens App Exposé); right-click behavior may be intercepted by some bars (e.g. lobo.islands).
 - Hyprland event handling accepts the new `cycle` command from bindings.

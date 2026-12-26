@@ -636,17 +636,17 @@ Item {
     startMode(which, false)
   }
 
-  // Stage shortcut cycle: 1st press = all windows, 2nd = current workspace, 3rd = close.
+  // Stage shortcut cycle: 1st press = current workspace, 2nd = all windows, 3rd = close.
   function cycleStage() {
     if (shown && !closing && mode === "mission") {
-      if (runtimeScope === "all") {
-        runtimeScope = "current"
+      if (runtimeScope === "current") {
+        runtimeScope = "all"
       } else {
         close({})
       }
       return
     }
-    // open mission with all windows
+    // open mission with current workspace windows
     progressAnim.stop()
     closing = false
     exitAddress = ""
@@ -659,12 +659,12 @@ Item {
       root.mode = "mission"
       root.exposeClass = ""
       if (wasShown && root.revealed) {
-        runtimeScope = "all"
+        runtimeScope = "current"
         searchQuery = ""
         if (!root.tracking) root.animateTo(1)
         return
       }
-      runtimeScope = "all"
+      runtimeScope = "current"
       searchQuery = ""
       root.readyScreens = ({})
       root.revealed = false
