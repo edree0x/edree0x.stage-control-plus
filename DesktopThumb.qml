@@ -198,8 +198,8 @@ Item {
     width: thumb.pillWidth
     height: thumb.strip ? thumb.strip.labelH : 24
     radius: height / 2
-    style: thumb.overview ? thumb.overview.glassStyle : "liquid"
-    backdrop: thumb.overview ? thumb.overview.glassBackdrop : null
+    style: (thumb.overview && (thumb.overview.animating || !thumb.overview.effectsReady)) ? "solid" : (thumb.overview ? thumb.overview.glassStyle : "liquid")
+    backdrop: (thumb.overview && (thumb.overview.animating || !thumb.overview.effectsReady)) ? null : (thumb.overview ? thumb.overview.glassBackdrop : null)
     backdropSpace: thumb.overview ? thumb.overview.stage : null
     shadow: thumb.ex < 0.5
     hovered: thumb.hovered && !thumb.active

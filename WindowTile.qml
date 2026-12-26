@@ -100,14 +100,17 @@ Item {
     }
   }
 
+  // Keep tile geometry stable during open/close animation to avoid
+  // per-frame screencopy/texture re-layout stutter. Motion is handled by the
+  // stage fade/scale instead of per-window rect interpolation.
   x: dropping ? lerp(dropFrom.x, dropTo.x, dropT)
     : dragging ? overview.dragPoint.x - overview.dragGrab.x * tw * dragScale
-    : lerp(from.x, tx, e)
+    : tx
   y: dropping ? lerp(dropFrom.y, dropTo.y, dropT)
     : dragging ? overview.dragPoint.y - overview.dragGrab.y * th * dragScale
-    : lerp(from.y, ty, e)
-  width: dropping ? lerp(dropFrom.w, dropTo.w, dropT) : dragging ? tw * dragScale : lerp(from.w, tw, e)
-  height: dropping ? lerp(dropFrom.h, dropTo.h, dropT) : dragging ? th * dragScale : lerp(from.h, th, e)
+    : ty
+  width: dropping ? lerp(dropFrom.w, dropTo.w, dropT) : dragging ? tw * dragScale : tw
+  height: dropping ? lerp(dropFrom.h, dropTo.h, dropT) : dragging ? th * dragScale : th
   // Above the Spaces bar (z 1100) while dragged or flying into a desktop.
   z: dragging || dropping ? 2000 : exiting ? 900 : quickLooked ? 700 : lit ? 500 : (info ? info.z : 0)
   // While one window Quick Looks, the rest of the grid sits back a little.
@@ -124,34 +127,15 @@ Item {
   RectangularShadow {
     anchors.fill: frame
     radius: frame.radius
-    offset: Qt.vector2d(0, 12 * tile.e)
-    blur: 34 * tile.e + (tile.dragging ? 20 : 0)
+    offset: Qt.vector2d(0, 8 * tile.e)
+    blur: 18 * tile.e + (tile.dragging ? 12 : 0)
     spread: -4
-    color: Qt.rgba(0, 0, 0, (tile.dragging ? 0.6 : 0.5) * tile.e)
-    visible: tile.e > 0.02
+    color: Qt.rgba(0, 0, 0, (tile.dragging ? 0.45 : 0.34) * tile.e)
+    visible: tile.e > 0.02 && !!tile.overview && !tile.overview.animating && tile.overview.effectsReady && !tile.dragging && !tile.quickLooked
   }
 
-  // The window's title bar and border from the screen capture, following the
-  // window and fading as it leaves its spot (and returning as it comes back).
-  ShaderEffectSource {
-    id: decoration
-    readonly property var d: tile.service ? tile.service.decor : ({ border: 0, bar: 0 })
-    readonly property var at: tile.overview ? tile.overview.ghostRects[tile.modelData] : null
-    readonly property bool matches: !!at && !!tile.info && tile.info.ghost === true
-      && at.x === tile.from.x && at.y === tile.from.y && at.w === tile.from.w && at.h === tile.from.h
-    readonly property real s: tile.width / Math.max(1, tile.from.w)
-    readonly property real above: d.border + d.bar
-    sourceItem: matches && !tile.dragging && !tile.dropping ? tile.overview.screenCapture : null
-    sourceRect: Qt.rect(tile.from.x - d.border, tile.from.y - above, tile.from.w + d.border * 2, tile.from.h + d.border + above)
-    x: -d.border * s
-    y: -above * s
-    width: sourceRect.width * s
-    height: sourceRect.height * s
-    opacity: 1 - tile.smooth(0, 0.3, tile.p)
-    visible: !!sourceItem && opacity > 0.01 && (d.border + d.bar) > 0
-    live: false
-    hideSource: false
-  }
+  // Decoration ghost depends on per-frame geometry interpolation; disabled in
+  // the stable-geometry animation path to keep motion smooth.
 
   ClippingRectangle {
     id: frame
@@ -163,7 +147,8 @@ Item {
       id: capture
       anchors.fill: parent
       captureSource: tile.overview && tile.overview.showsHere && tile.handle ? tile.handle.wayland : null
-      live: !!tile.overview && tile.overview.showsHere
+      // Live previews are expensive; keep updates after settle only.
+      live: !!tile.overview && tile.overview.showsHere && !tile.overview.animating && tile.overview.effectsReady
     }
   }
 
@@ -206,8 +191,8 @@ Item {
     width: Math.min(Math.max(frame.width, 200), titleText.implicitWidth + 28)
     height: 26
     radius: 13
-    style: tile.overview ? tile.overview.glassStyle : "liquid"
-    backdrop: tile.overview ? tile.overview.glassBackdrop : null
+    style: (tile.overview && (tile.overview.animating || !tile.overview.effectsReady)) ? "solid" : (tile.overview ? tile.overview.glassStyle : "liquid")
+    backdrop: (tile.overview && (tile.overview.animating || !tile.overview.effectsReady)) ? null : (tile.overview ? tile.overview.glassBackdrop : null)
     backdropSpace: tile.overview ? tile.overview.stage : null
     opacity: wanted ? tile.smooth(0.7, 1, tile.p) : 0
     visible: opacity > 0.01

@@ -4,6 +4,18 @@ All notable changes to Stage Control Plus are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-25
+
+### Changed
+- Default stage shortcut changed to `SUPER + D`.
+- Stage shortcut now supports a cycle behavior: first press opens stage (all windows), second press narrows to current workspace, third press closes. Behavior is configurable via `stageKeyAction` (`cycle` or `toggle`).
+- Default top-left hot corner now opens the stage (`cornerTopLeft: stage`).
+- Bar icon click behavior: left click opens settings (also middle-click opens App Exposé); right-click behavior may be intercepted by some bars (e.g. lobo.islands).
+- Hyprland event handling accepts the new `cycle` command from bindings.
+
+### Fixed
+- Made bar widget settings action more reliable by invoking the shell command directly as a fallback.
+
 ## [1.0.0] - 2026-10-15
 
 First public release: one desktop organizer that merges

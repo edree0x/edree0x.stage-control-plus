@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.Ui
 
 // Stage Control Plus's icon in the Omarchy bar. Click for its settings, right-click
@@ -26,12 +27,14 @@ BarWidget {
     bar: root.bar
     // Material Design "view dashboard": windows of different sizes, spread out.
     text: String.fromCodePoint(0xf056e)
-    tooltipText: "Stage Control Plus · click for settings, right-click to open the stage"
+    tooltipText: "Stage Control Plus · click: settings, middle: App Exposé"
+    pressFeedbackButtons: Qt.LeftButton | Qt.MiddleButton
     onPressed: function(button) {
-      if (!root.service) return
-      if (button === Qt.RightButton) root.service.open("mission")
-      else if (button === Qt.MiddleButton) root.service.open("expose")
-      else root.service.openSettings("")
+      if (button === Qt.MiddleButton) {
+        Quickshell.execDetached(["/usr/bin/omarchy-shell", "stage-control-plus", "expose"])
+        return
+      }
+      Quickshell.execDetached(["/usr/bin/omarchy-shell", "stage-control-plus", "settings"])
     }
   }
 }

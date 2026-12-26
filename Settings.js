@@ -11,7 +11,7 @@ var MODMASK = { SHIFT: 1, CTRL: 4, ALT: 8, SUPER: 64 }
 var MODIFIER_ALIASES = { CONTROL: "CTRL", META: "SUPER", WIN: "SUPER", LOGO: "SUPER", MOD4: "SUPER", MOD1: "ALT" }
 
 // Every message hypr/stage.lua may send back. The Lua side checks the same list.
-var EVENTS = ["toggle", "expose", "desktop-prev", "desktop-next"]
+var EVENTS = ["toggle", "cycle", "expose", "desktop-prev", "desktop-next"]
 
 // macOS accent colors (Big Sur and later), used when highlight isn't "accent".
 var HIGHLIGHTS = {
@@ -35,11 +35,16 @@ function isPlainObject(value) {
 
 // "SUPER + alt + a" -> { mods: ["SUPER", "ALT"], key: "A", modmask: 72, text: "SUPER + ALT + A" }.
 // "" -> { empty: true }. Anything that isn't a plain modifier chord -> null.
+// Special case: "SUPER" means press/release Super key alone (Super_L).
 function parseShortcut(text) {
   if (typeof text !== "string") return null
   var trimmed = text.trim()
   if (trimmed === "") return { empty: true, mods: [], key: "", modmask: 0, text: "" }
   if (trimmed.length > 64) return null
+  var upper = trimmed.toUpperCase()
+  if (upper === "SUPER" || upper === "SUPER_L" || upper === "SUPER_R") {
+    return { empty: false, mods: [], key: upper === "SUPER_R" ? "SUPER_R" : "SUPER_L", modmask: 0, text: "SUPER", releaseOnly: true }
+  }
   var parts = trimmed.split("+").map(function(part) { return part.trim() })
   if (parts.some(function(part) { return part === "" })) return null
   var key = parts.pop()
@@ -57,7 +62,7 @@ function parseShortcut(text) {
   var keyName = /^xf86/i.test(key) ? "XF86" + key.slice(4) : key.toUpperCase()
   var modmask = 0
   mods.forEach(function(mod) { modmask |= MODMASK[mod] })
-  return { empty: false, mods: mods, key: keyName, modmask: modmask, text: mods.concat([keyName]).join(" + ") }
+  return { empty: false, mods: mods, key: keyName, modmask: modmask, text: mods.concat([keyName]).join(" + "), releaseOnly: false }
 }
 
 function validValue(key, value, fallback, schema) {
@@ -140,16 +145,17 @@ function wantedBinds(settings) {
     var shortcut = parseShortcut(keys)
     if (!shortcut || shortcut.empty) return
     if (binds.some(function(bind) { return bind.modmask === shortcut.modmask && bind.key.toUpperCase() === shortcut.key.toUpperCase() })) return
-    binds.push({ keys: shortcut.text, key: shortcut.key, modmask: shortcut.modmask, event: event, description: description })
+    binds.push({ keys: shortcut.text, key: shortcut.key, modmask: shortcut.modmask, event: event, description: description, releaseOnly: !!shortcut.releaseOnly })
   }
-  add(settings.stageKey, "toggle", "Open the stage")
+  var stageEvent = settings.stageKeyAction === "cycle" ? "cycle" : "toggle"
+  add(settings.stageKey, stageEvent, stageEvent === "cycle" ? "Open stage / current workspace" : "Open the stage")
   add(settings.appWindowsKey, "expose", "Application windows")
   if (settings.macShortcuts) {
-    add("CTRL + UP", "toggle", "Open the stage")
+    add("CTRL + UP", stageEvent, stageEvent === "cycle" ? "Open stage / current workspace" : "Open the stage")
     add("CTRL + DOWN", "expose", "Application windows")
     add("CTRL + LEFT", "desktop-prev", "Move left a desktop")
     add("CTRL + RIGHT", "desktop-next", "Move right a desktop")
-    add("XF86LaunchA", "toggle", "Open the stage")
+    add("XF86LaunchA", stageEvent, stageEvent === "cycle" ? "Open stage / current workspace" : "Open the stage")
   }
   return binds
 }

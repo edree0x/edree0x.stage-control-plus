@@ -4,7 +4,7 @@
 
 Organize your desktops from one view: [Stage Control](https://github.com/marcho78/omarchy-stage-control)
 with the best of [Expose](https://github.com/kristofferR/omarchy-expose) built
-in. Swipe up with four fingers (or press Super+A) and every window steps onto
+in. Swipe up with four fingers (or press Super (tap)) and every window steps onto
 the stage as a live preview, under a bar of all your desktops with live
 thumbnails. Type to search the grid, press Space for a Quick Look, Tab between
 this desktop's windows and every desktop's, and let the stage span every
@@ -130,7 +130,8 @@ settings: the icon then takes no space.
 
 | To | Do |
 |---|---|
-| Open the stage | Swipe up with four fingers, press **Super+A**, or use a hot corner you've set up |
+| Open the stage | Swipe up with four fingers, press **Super+D** (default cycle shortcut), or use a hot corner you've set up |
+| Cycle the stage shortcut | 1st press: all windows, 2nd: current workspace, 3rd: close (configurable) |
 | See the app's windows (App Exposé) | Swipe down with four fingers, or press **Super+Alt+A** |
 | Search the grid | Type letters (e.g. `fire`); the arrows pick through the matches, Return opens the first, Backspace edits, Ctrl+U clears |
 | Quick Look a window | Hover or pick it and press **Space**; Shift+Space (or Shift+arrow while it's up) is slow motion; Space or Esc puts it back |
@@ -190,19 +191,20 @@ out of the bar, so your settings go with it.
 | `appExposeGesture` | `true` | swipe down for App Exposé |
 | `desktopSwipeFingers` | `0` | `0` (off), `3`, `4`, `5`: swipe sideways between desktops |
 | `shortcuts` | `true` | keyboard shortcuts on or off |
-| `stageKey` | `SUPER + A` | any modifiers and a key, or empty |
+| `stageKey` | `SUPER + D` | any modifiers and a key, or empty |
+| `stageKeyAction` | `cycle` | `cycle` (all -> current workspace -> close) or `toggle` |
 | `appWindowsKey` | `SUPER + ALT + A` | any modifiers and a key, or empty |
 | `macShortcuts` | `false` | Ctrl+↑, Ctrl+↓, Ctrl+←/→ and F3 on Mac keyboards |
 | `workspaceScope` | `all` | `all` (every desktop), `current` (this one); Tab toggles while open |
 | `windowSource` | `thisDisplay` | `thisDisplay`, `allDisplays`: which displays the grid takes windows from |
 | `quickLookPlacement` | `in-place` | `in-place` (where the window sits), `centered` on the display |
-| `cornerTopLeft`, `cornerTopRight`, `cornerBottomLeft`, `cornerBottomRight` | `none` | `none`, `stage`, `appWindows`, `launchpad`, `menu`, `lock`, `screensaver` |
+| `cornerTopLeft`, `cornerTopRight`, `cornerBottomLeft`, `cornerBottomRight` | `stage` / `none` | `none`, `stage`, `appWindows`, `launchpad`, `menu`, `lock`, `screensaver` (default: top-left = `stage`) |
 | `hotCornerDelay` | `90` | 0–1000 ms the pointer must linger before a corner fires |
 | `hotCornerDisplays` | `all` | `all`, `outermost`: only the outer displays of a multi-display setup own corners |
 | `groupByApp` | `false` | group windows by application |
 | `windowTitles` | `hover` | `hover`, `always` (on hover when grouped by app), `never` |
 | `appIcons` | `true` | app icons on windows |
-| `spacesBar` | `auto` | `auto` (names; thumbnails on hover), `expanded` |
+| `spacesBar` | `expanded` | `auto` (names; thumbnails on hover), `expanded` (always), `hidden` |
 | `renumberDesktops` | `true` | close the gap when a desktop is removed |
 | `closeButtons` | `true` | a close button on the window under the pointer |
 | `middleClickClose` | `true` | middle-click closes a window |

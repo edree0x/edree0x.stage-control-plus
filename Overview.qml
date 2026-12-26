@@ -44,7 +44,13 @@ PanelWindow {
   readonly property alias stage: stage
   readonly property alias spacesBar: spacesBar
   readonly property alias screenCapture: screenGhost
-  readonly property alias glassBackdrop: glassBackdrop
+  readonly property bool animating: !!service && service.shown && (service.tracking || service.closing || !service.revealed || (p > 0.01 && p < 0.99))
+  // Turn heavy effects on only after motion settles.
+  property bool effectsReady: false
+  readonly property bool settledOpen: !!service && service.shown && service.revealed && !service.tracking && !service.closing && p > 0.99
+  // Avoid expensive glass refraction/blur work during motion.
+  readonly property bool glassLiveWanted: glassStyle !== "solid" && settings.background !== "dim" && showsHere && effectsReady && settledOpen
+  readonly property Item glassBackdrop: glassLiveWanted ? glassBackdropSource : null
 
   visible: showsHere
   color: "transparent"
@@ -67,6 +73,27 @@ PanelWindow {
 
   Component.onCompleted: if (service) service.registerOverview(screenName, win)
   Component.onDestruction: if (service) service.unregisterOverview(screenName, win)
+
+  onPChanged: if (p < 0.05) effectsReady = false
+  onSettledOpenChanged: {
+    if (!settledOpen) {
+      effectsReady = false
+      return
+    }
+    // Let the UI settle one frame, then enable heavy effects / capture backdrop once.
+    effectsArmTimer.restart()
+  }
+
+  Timer {
+    id: effectsArmTimer
+    interval: 120
+    repeat: false
+    onTriggered: {
+      if (!win.settledOpen) return
+      win.effectsReady = true
+      if (win.glassLiveWanted) glassBackdropSource.scheduleUpdate()
+    }
+  }
 
   // ---- model ----------------------------------------------------------------------
 
@@ -157,6 +184,7 @@ PanelWindow {
     endQuickLook()
     cancelDrag()
     spacesBar.commitRename()
+    if (!showsHere) effectsReady = false
     rebuild()
   }
 
@@ -335,8 +363,7 @@ PanelWindow {
         var item = win.tileItems[win.tileIds[i]]
         if (!item || !item.hasContent) return
       }
-      if (!screenGhost.hasContent) return
-      if (wallpaper.status === Image.Loading) return
+      // Don't block reveal on expensive captures/effects.
       win.service.markReady(win.screenName)
     }
   }
@@ -510,8 +537,10 @@ PanelWindow {
   Item {
     id: stage
     anchors.fill: parent
-    // Nothing shows until the previews are ready; then it matches the screen.
-    opacity: win.service && win.service.revealed ? (win.reduceMotion ? win.p : 1) : 0
+    // Fade/scale the whole stage (cheap) instead of animating per-window geometry.
+    opacity: win.service && win.service.revealed ? win.e : 0
+    scale: 0.985 + 0.015 * win.e
+    transformOrigin: Item.Center
 
     // The wallpaper, blurring and dimming as the stage opens.
     Item {
@@ -529,17 +558,21 @@ PanelWindow {
         asynchronous: true
         cache: true
         smooth: true
+        // Show wallpaper (cheap) but defer blur/effects until settled.
+        visible: win.settings.background !== "dim"
       }
 
       MultiEffect {
+        id: backdropBlur
         anchors.fill: parent
         source: wallpaper
-        visible: win.settings.background !== "dim" && opacity > 0.01
+        // Blur is the main cost during animation; enable only after motion settles.
+        visible: win.settings.background !== "dim" && win.effectsReady && win.settledOpen && opacity > 0.01
         opacity: win.smooth(0, 0.6, win.e)
-        blurEnabled: true
-        blurMax: 64
-        blur: 1.0
-        saturation: 0.25
+        blurEnabled: visible
+        blurMax: 32
+        blur: 0.8
+        saturation: 0.15
         autoPaddingEnabled: false
       }
 
@@ -553,11 +586,13 @@ PanelWindow {
     // The backdrop as one texture, for the Liquid Glass panes to refract.
     // Half resolution with mipmaps: the panes read it frosted anyway.
     ShaderEffectSource {
-      id: glassBackdrop
+      id: glassBackdropSource
       sourceItem: backdrop
-      textureSize: Qt.size(Math.max(1, Math.round(win.width / 2)), Math.max(1, Math.round(win.height / 2)))
-      live: true
-      mipmap: true
+      // Capture once after motion settles (no continuous recapture).
+      // Lower texture size to reduce GPU work on high-DPI displays.
+      textureSize: Qt.size(Math.max(1, Math.round(win.width / 3)), Math.max(1, Math.round(win.height / 3)))
+      live: false
+      mipmap: false
       hideSource: false
       visible: false
     }
@@ -572,8 +607,8 @@ PanelWindow {
       readonly property bool wanted: !!reserved && (reserved.top + reserved.bottom + reserved.left + reserved.right) > 0
       readonly property real fade: win.smooth(0, 0.35, win.p)
       anchors.fill: parent
-      // One frame per opening: set when the overlay appears, cleared when it goes.
-      captureSource: win.showsHere ? win.modelData : null
+      // Capture once after open settles to avoid frame drops during animation.
+      captureSource: (win.showsHere && win.effectsReady) ? win.modelData : null
       live: false
       visible: false
     }
@@ -739,7 +774,7 @@ PanelWindow {
     SpacesBar {
       id: spacesBar
       overview: win
-      visible: win.mission && !win.dimOnly
+      visible: win.mission && !win.dimOnly && (win.settings.spacesBar || "expanded") !== "hidden"
       z: 1100
     }
 
@@ -755,8 +790,8 @@ PanelWindow {
       height: 38
       width: Math.max(150, searchText.implicitWidth + 30)
       radius: 19
-      style: win.glassStyle
-      backdrop: win.glassBackdrop
+      style: (win.animating || !win.effectsReady) ? "solid" : win.glassStyle
+      backdrop: (win.animating || !win.effectsReady) ? null : win.glassBackdrop
       backdropSpace: win.stage
       opacity: win.dimOnly ? 0 : win.smooth(0.5, 1, win.p)
       visible: opacity > 0.01
@@ -790,8 +825,8 @@ PanelWindow {
       height: 38
       width: scopeText.implicitWidth + 30
       radius: 19
-      style: win.glassStyle
-      backdrop: win.glassBackdrop
+      style: (win.animating || !win.effectsReady) ? "solid" : win.glassStyle
+      backdrop: (win.animating || !win.effectsReady) ? null : win.glassBackdrop
       backdropSpace: win.stage
       opacity: win.mission && !win.dimOnly ? win.smooth(0.5, 1, win.p) : 0
       visible: opacity > 0.01

@@ -305,6 +305,9 @@ Item {
       } else if (name === "configreloaded") {
         root.scheduleRegister()
       } else if (root.shown && root.followedEvents.indexOf(name) >= 0) {
+        // Avoid extra work while animating; refresh once settled.
+        if (root.tracking || root.closing || !root.revealed) followTimer.interval = 120
+        else followTimer.interval = 60
         followTimer.restart()
       }
     }
@@ -633,6 +636,43 @@ Item {
     startMode(which, false)
   }
 
+  // Stage shortcut cycle: 1st press = all windows, 2nd = current workspace, 3rd = close.
+  function cycleStage() {
+    if (shown && !closing && mode === "mission") {
+      if (runtimeScope === "all") {
+        runtimeScope = "current"
+      } else {
+        close({})
+      }
+      return
+    }
+    // open mission with all windows
+    progressAnim.stop()
+    closing = false
+    exitAddress = ""
+    var serial = ++openSerial
+    refreshWallpaper()
+    refresh(function(ok) {
+      if (serial !== root.openSerial) return
+      if (!ok || !root.snap) { root.tracking = false; return }
+      var wasShown = root.shown
+      root.mode = "mission"
+      root.exposeClass = ""
+      if (wasShown && root.revealed) {
+        runtimeScope = "all"
+        searchQuery = ""
+        if (!root.tracking) root.animateTo(1)
+        return
+      }
+      runtimeScope = "all"
+      searchQuery = ""
+      root.readyScreens = ({})
+      root.revealed = false
+      root.progress = 0
+      revealTimer.restart()
+    })
+  }
+
   // App Exposé for any app, by window class (`omarchy-shell stage-control-plus exposeApp firefox`).
   function exposeApp(cls) {
     if (typeof cls !== "string" || cls === "" || cls.length > 128) return
@@ -703,7 +743,7 @@ Item {
   Timer {
     id: revealTimer
     // Don't wait forever on a window that won't give a frame.
-    interval: 160
+    interval: 80
     onTriggered: root.reveal()
   }
 
@@ -768,11 +808,11 @@ Item {
       if (closing && target === 0) finishClose()
       return
     }
-    var base = target > progress ? 460 : 380
-    if (reduce) base = 220
-    var duration = base * Math.max(0.35, distance) / speedFactor
+    var base = target > progress ? 360 : 300
+    if (reduce) base = 200
+    var duration = base * Math.max(0.3, distance) / speedFactor
     // A quick flick finishes quicker.
-    if (velocity) duration = Math.min(duration, Math.max(140, distance / Math.max(0.0001, Math.abs(velocity)) * 1.6))
+    if (velocity) duration = Math.min(duration, Math.max(120, distance / Math.max(0.0001, Math.abs(velocity)) * 1.4))
     progressAnim.from = progress
     progressAnim.to = target
     progressAnim.duration = Math.round(duration)
@@ -794,6 +834,7 @@ Item {
     if (!event) return
     if (event.type === "command") {
       if (event.command === "toggle") open("mission")
+      else if (event.command === "cycle") cycleStage()
       else if (event.command === "expose") open("expose")
       else if (event.command === "desktop-prev") stepDesktop(-1)
       else if (event.command === "desktop-next") stepDesktop(1)
@@ -918,6 +959,7 @@ Item {
     target: "stage-control-plus"
 
     function toggle(): void { root.open("mission") }
+    function cycle(): void { root.cycleStage() }
     function show(): void { if (!root.shown || root.closing) root.open("mission") }
     function hide(): void { root.close({}) }
     function expose(): void { root.open("expose") }

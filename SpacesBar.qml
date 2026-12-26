@@ -26,24 +26,27 @@ Item {
   readonly property real collapsedHeight: inset + labelH + 16
   readonly property real expandedHeight: inset + thumbH + 10 + labelH + 18
 
-  readonly property bool expanded: settings.spacesBar === "expanded" || hover.hovered
+  readonly property string mode: settings.spacesBar || "expanded"
+  readonly property bool hidden: mode === "hidden"
+  readonly property bool expanded: !hidden && (mode === "expanded" || hover.hovered
     || (!!overview && (overview.dragging || overview.forceExpanded)) || draggingDesktop !== 0
-    || renamingDesktop !== 0
+    || renamingDesktop !== 0)
   property real expand: expanded ? 1 : 0
   Behavior on expand { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
   // The space the spread must leave free (the target, not the animation).
-  readonly property real reservedHeight: expanded ? expandedHeight : collapsedHeight
+  readonly property real reservedHeight: hidden ? 0 : (expanded ? expandedHeight : collapsedHeight)
 
   width: overview ? overview.width : 0
-  height: collapsedHeight + (expandedHeight - collapsedHeight) * expand
+  height: hidden ? 0 : (collapsedHeight + (expandedHeight - collapsedHeight) * expand)
   // Slides down from the top edge as the stage opens.
-  y: -Math.round(height * 0.7 * (1 - e))
-  opacity: e
+  y: hidden ? 0 : -Math.round(height * 0.7 * (1 - e))
+  opacity: hidden ? 0 : e
+  visible: !hidden
 
   HoverHandler {
     id: hover
-    enabled: !!bar.service && bar.service.interactive
+    enabled: !hidden && !!bar.service && bar.service.interactive
   }
 
   // ---- desktops ---------------------------------------------------------------
@@ -150,8 +153,8 @@ Item {
     radius: 12
     x: bar.width - width - 28
     y: bar.inset + Math.round((bar.thumbH - height) / 2)
-    style: bar.overview ? bar.overview.glassStyle : "liquid"
-    backdrop: bar.overview ? bar.overview.glassBackdrop : null
+    style: (bar.overview && (bar.overview.animating || !bar.overview.effectsReady)) ? "solid" : (bar.overview ? bar.overview.glassStyle : "liquid")
+    backdrop: (bar.overview && (bar.overview.animating || !bar.overview.effectsReady)) ? null : (bar.overview ? bar.overview.glassBackdrop : null)
     backdropSpace: bar.overview ? bar.overview.stage : null
     hovered: addMouse.containsMouse
     selected: dropTarget

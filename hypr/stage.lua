@@ -19,7 +19,7 @@
 -- prints an error and fails, so the settings window can say what went wrong.
 
 local PREFIX = "edree0x.stage-control-plus|"
-local EVENTS = { toggle = true, expose = true, ["desktop-prev"] = true, ["desktop-next"] = true }
+local EVENTS = { toggle = true, cycle = true, expose = true, ["desktop-prev"] = true, ["desktop-next"] = true }
 local STATE = "__stage_control_plus"
 
 local function send(message)
@@ -133,7 +133,20 @@ return function(options)
       if type(description) ~= "string" or #description > 80 or not description:match("^[%w%p ]*$") then
         description = "Stage Control Plus"
       end
-      local done, handle = pcall(hl.bind, keys, hl.dsp.event(PREFIX .. event), { description = description })
+      local opts = { description = description }
+      local bindKeys = keys
+      local dispatcher = hl.dsp.event(PREFIX .. event)
+      -- "SUPER" alone: release of Super key. (Kept for compatibility, but not recommended.)
+      if keys == "SUPER" or keys == "SUPER_L" or keys == "SUPER_R" then
+        local superKey = (keys == "SUPER_R") and "Super_R" or "Super_L"
+        bindKeys = superKey
+        opts.release = true
+        opts.ignore_mods = true
+        opts.non_consuming = true
+        opts.transparent = true
+        dispatcher = hl.dsp.exec_cmd("omarchy-shell stage-control-plus " .. (event == "cycle" and "cycle" or event))
+      end
+      local done, handle = pcall(hl.bind, bindKeys, dispatcher, opts)
       if done and handle then
         state.binds[#state.binds + 1] = handle
       else

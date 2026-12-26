@@ -532,11 +532,15 @@ Item {
 
         SectionLabel { text: "Spaces bar" }
         ButtonGroup {
-          options: [{ value: "auto", label: "Names, thumbnails on hover" }, { value: "expanded", label: "Always show thumbnails" }]
-          value: root.settings.spacesBar || "auto"
+          options: [
+            { value: "auto", label: "Names, thumbnails on hover" },
+            { value: "expanded", label: "Always show thumbnails" },
+            { value: "hidden", label: "Always hide" }
+          ]
+          value: root.settings.spacesBar || "expanded"
           onChanged: function(v) { root.set("spacesBar", v) }
         }
-        Caption { text: "Right-click a desktop in the Spaces bar to rename it." }
+        Caption { text: "Right-click a desktop in the Spaces bar to rename it. Hidden mode removes the bar completely." }
 
         Toggle {
           width: parent.width
@@ -586,7 +590,7 @@ Item {
         spacing: 10
 
         SectionLabel { text: "The stage"; topPadding: 0 }
-        Caption { text: "Swipe up to open it, following your fingers, and down to close it." }
+        Caption { text: "Swipe up to open it, following your fingers, and down to close it. Omarchy default 3-finger desktop swipe/menu gestures remain configured separately (see defaults)." }
         ButtonGroup {
           options: [{ value: "0", label: "Off" }, { value: "3", label: "3 fingers" }, { value: "4", label: "4 fingers" }, { value: "5", label: "5 fingers" }]
           value: String(root.settings.gestureFingers === undefined ? 4 : root.settings.gestureFingers)
@@ -630,7 +634,28 @@ Item {
           onClicked: root.set("shortcuts", root.settings.shortcuts === false)
         }
 
-        ShortcutField { key: "stageKey"; label: "Open the stage"; enabled: root.settings.shortcuts !== false; opacity: enabled ? 1 : 0.5 }
+        ShortcutField { key: "stageKey"; label: "Open the stage / cycle"; enabled: root.settings.shortcuts !== false; opacity: enabled ? 1 : 0.5 }
+        Column {
+          width: parent.width
+          spacing: 4
+          enabled: root.settings.shortcuts !== false
+          opacity: enabled ? 1 : 0.5
+          Text {
+            textFormat: Text.PlainText
+            text: "Stage key behavior"
+            color: Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+          ButtonGroup {
+            options: [
+              { value: "cycle", label: "1st: all windows, 2nd: current workspace, 3rd: close" },
+              { value: "toggle", label: "Toggle open/close" }
+            ]
+            value: root.settings.stageKeyAction || "cycle"
+            onChanged: function(v) { root.set("stageKeyAction", v) }
+          }
+        }
         ShortcutField { key: "appWindowsKey"; label: "Application windows"; enabled: root.settings.shortcuts !== false; opacity: enabled ? 1 : 0.5 }
 
         Toggle {
