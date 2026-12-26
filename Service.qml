@@ -257,6 +257,7 @@ Item {
             root.decor = Model.decorFrom(rest)
             root.snap = Model.snapshot(parts[0], parts[1], parts[2])
             root.snapVersion++
+            root.reconcilePinnedWithSnap(root.snap)
             good = true
           }
         } catch (e) {
@@ -405,6 +406,78 @@ Item {
     return next
   }
 
+  // Drop stale "empty pinned" desktops that no longer exist in Hyprland.
+  // This keeps Stage in sync when Hyprland removes unused empty workspaces.
+  function reconcilePinnedWithSnap(snap) {
+    if (!snap || !pinned || typeof pinned !== "object") return
+    var next = {}
+    var changed = false
+    var names = desktopNames && typeof desktopNames === "object" ? desktopNames : ({})
+
+    Object.keys(pinned).forEach(function(monitorName) {
+      var ids = Array.isArray(pinned[monitorName]) ? pinned[monitorName] : []
+      var kept = []
+      ids.forEach(function(raw) {
+        var id = intValidDesktopId(raw)
+        if (!id) { changed = true; return }
+        var ws = null
+        for (var i = 0; i < snap.workspaces.length; i++) {
+          if (snap.workspaces[i].id === id) { ws = snap.workspaces[i]; break }
+        }
+        var existsOnMonitor = !!ws && !ws.special && ws.monitor === monitorName
+        var hasWindows = existsOnMonitor && intCountWorkspaceWindows(snap, id) > 0
+        var isActive = existsOnMonitor && isActiveWorkspaceOnMonitor(snap, monitorName, id)
+        var hasCustomName = !!names[String(id)]
+        // Keep if still real on this monitor, active, has windows, or user named it.
+        if (existsOnMonitor || isActive || hasWindows || hasCustomName) kept.push(id)
+        else changed = true
+      })
+      // de-dup/sort
+      var seen = {}
+      var clean = []
+      kept.sort(function(a,b){return a-b}).forEach(function(id){
+        if (seen[id]) { changed = true; return; }
+        seen[id] = true
+        clean.push(id)
+      })
+      if (clean.length > 0) next[monitorName] = clean
+      else if (ids.length > 0) changed = true
+    })
+
+    // detect removed monitor keys
+    Object.keys(pinned).forEach(function(monitorName) {
+      if (!next[monitorName] && !(Array.isArray(pinned[monitorName]) && pinned[monitorName].length === 0)) {
+        // already accounted; no-op
+      }
+    })
+    // also mark changed if key set differs
+    var oldKeys = Object.keys(pinned).sort().join("|")
+    var newKeys = Object.keys(next).sort().join("|")
+    if (oldKeys !== newKeys) changed = true
+
+    if (changed) savePinned(next)
+  }
+
+  function intValidDesktopId(id) {
+    return (typeof id === "number" && isFinite(id) && id > 0 && id < 100000 && Math.round(id) === id) ? id : 0
+  }
+
+  function intCountWorkspaceWindows(snap, workspaceId) {
+    var n = 0
+    snap.windows.forEach(function(w) {
+      if (!w.hidden && w.workspace === workspaceId) n++
+    })
+    return n
+  }
+
+  function isActiveWorkspaceOnMonitor(snap, monitorName, workspaceId) {
+    for (var i = 0; i < snap.monitors.length; i++) {
+      var m = snap.monitors[i]
+      if (m && m.name === monitorName && m.activeWorkspace === workspaceId) return true
+    }
+    return false
+  }
+
   // ---- desktop names ------------------------------------------------------------------
   //
   // Names you give desktops, by desktop id, on the same shell.json entry. They
@@ -516,6 +589,9 @@ Item {
       delete names[String(id)]
       saveNames(names)
     }
+    // Jump to it immediately so the workspace is real/active and doesn't become a ghost entry.
+    focusDesktop(id)
+    followTimer.restart()
     return id
   }
 
@@ -878,11 +954,12 @@ Item {
       else swipeIntent = "ignore"
       return
     }
-    // The stage opens upward and App Exposé downward; while one is open
-    // (or on its way in or out), the fingers take it over from where it is.
+    // The stage opens upward and App Exposé downward; while one is open,
+    // repeating the same open gesture closes it (and the opposite swipe still closes).
     var direction = mode === "expose" ? 1 : -1
-    var towardOpen = (up ? -1 : 1) === direction
-    beginTracking(mode, direction, towardOpen ? "open" : "close")
+    var sameGestureAgain = mode === "mission" ? up : !up
+    // Invert direction for same-gesture close so the same physical swipe reduces progress.
+    beginTracking(mode, sameGestureAgain ? -direction : direction, "close")
   }
 
   function beginTracking(which, direction, intent) {
